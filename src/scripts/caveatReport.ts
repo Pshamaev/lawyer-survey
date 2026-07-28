@@ -149,17 +149,22 @@ async function main(): Promise<void> {
     buckets[status].push({ c, votes, detail, lowExposure });
   }
 
-  const uniqueReviewers = new Set(reviews.map((r) => r.reviewer_token)).size;
+  // Таблица caveat_reviews общая: в неё же пишет страница совета. Сводные счётчики
+  // шапки считаем только по голосам за карточки оговорок (id из caveats_filtered.json),
+  // иначе цифры двух разных опросов смешаются.
+  const caveatIds = new Set(passed.map((c) => c.id));
+  const caveatReviews = reviews.filter((r) => caveatIds.has(r.caveat_id));
+  const uniqueReviewers = new Set(caveatReviews.map((r) => r.reviewer_token)).size;
   const byPractice: Record<string, number> = {};
-  for (const r of reviews) {
+  for (const r of caveatReviews) {
     const key = r.reviewer_practice ?? "не указан";
     byPractice[key] = (byPractice[key] ?? 0) + 1;
   }
-  const neTotal = reviews.filter((r) => r.verdict === "not_encountered").length;
+  const neTotal = caveatReviews.filter((r) => r.verdict === "not_encountered").length;
   const lowExposureCount = (Object.values(buckets) as Array<Array<{ lowExposure: boolean }>>)
     .flat().filter((b) => b.lowExposure).length;
   console.log(
-    `Оговорок в разметке: ${passed.length}; голосов: ${reviews.length}` +
+    `Оговорок в разметке: ${passed.length}; голосов: ${caveatReviews.length}` +
       ` (из них "не сталкивался": ${neTotal}); экспертов: ${uniqueReviewers}; LOW_EXPOSURE: ${lowExposureCount}`,
   );
   console.log(
@@ -228,6 +233,14 @@ async function main(): Promise<void> {
       `[${ci.created_at.substring(0, 10)}] ${ci.telegram ?? "без контакта"}; размечено ${ci.reviewed_count}; token ${ci.base.substring(0, 8)}...${ci.lateContact ? " (контакт дослан позже)" : ""}`,
     );
   }
+
+  // Голоса по карточкам вне caveats_filtered.json - это опрос совета в той же таблице.
+  // Отдельная строка нужна, чтобы сразу видеть, пошли ли ответы после рассылки.
+  const councilVotes = reviews.filter((r) => !caveatIds.has(r.caveat_id));
+  const councilVoters = new Set(councilVotes.map((r) => r.reviewer_token)).size;
+  console.log(
+    `\nГолоса совета (карточки вне caveats_filtered.json): ${councilVotes.length}; экспертов: ${councilVoters}`,
+  );
 
   // --emit-disputed: приоритетный список для режима focus=disputed страницы /caveats.
   if (process.argv.includes("--emit-disputed")) {
