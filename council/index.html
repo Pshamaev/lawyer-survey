@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Проверка практики коллегами</title>
+<style>
+  :root {
+    --bg: #f5f5f4;
+    --card: #ffffff;
+    --text: #1c1917;
+    --muted: #78716c;
+    --border: #e7e5e4;
+    --accent: #1d4ed8;
+    --accent-soft: #eff6ff;
+    --danger: #b91c1c;
+    --danger-soft: #fef2f2;
+    --ok: #15803d;
+    --ok-soft: #f0fdf4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1917;
+      --card: #292524;
+      --text: #f5f5f4;
+      --muted: #a8a29e;
+      --border: #44403c;
+      --accent: #60a5fa;
+      --accent-soft: #1e3a5f;
+      --danger: #f87171;
+      --danger-soft: #3f2222;
+      --ok: #4ade80;
+      --ok-soft: #1d3324;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    font-size: 16px;
+  }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 16px;
+    margin-bottom: 16px;
+  }
+  .intro-title { font-size: 19px; font-weight: 700; margin-bottom: 10px; }
+  .intro p { margin-bottom: 10px; }
+  .muted { color: var(--muted); font-size: 14px; }
+  #counter {
+    font-size: 14px;
+    color: var(--muted);
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  #counter .done { color: var(--accent); font-weight: 600; }
+  .chip {
+    display: inline-block;
+    font-size: 13px;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 3px 10px;
+    margin: 0 6px 10px 0;
+    background: var(--bg);
+  }
+  #caveat-text { font-size: 17px; margin-bottom: 14px; }
+  textarea, input[type="text"] {
+    width: 100%;
+    font-size: 16px;
+    font-family: inherit;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+  }
+  textarea { min-height: 64px; resize: vertical; }
+  textarea:focus, input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .sub-label { font-size: 14px; color: var(--muted); margin: 12px 0 6px; }
+  #practice-row { margin: 0 0 12px; }
+  #practice-row .p-label { display: inline-block; font-size: 13.5px; color: var(--muted); margin: 0 8px 6px 0; }
+  #practice-row button {
+    font-family: inherit;
+    font-size: 13.5px;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 12px;
+    margin: 0 6px 6px 0;
+    background: var(--card);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #practice-row button.on { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+  textarea.nudge { outline: 2px solid var(--accent); outline-offset: -1px; }
+  /* Компактная карточка досыла контакта для заявки в совет без телеграма. */
+  #contact-followup { position: relative; }
+  #contact-followup p { margin-bottom: 12px; padding-right: 24px; font-size: 15px; }
+  #contact-followup .close-x {
+    position: absolute;
+    top: 6px;
+    right: 10px;
+    font-size: 22px;
+    line-height: 1;
+    color: var(--muted);
+    background: none;
+    border: none;
+    padding: 6px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #followup-error { display: none; color: var(--danger); font-size: 14px; margin-top: 8px; }
+  #followup-error.show { display: block; }
+  .verdicts { display: flex; gap: 8px; margin-top: 14px; }
+  .verdicts button {
+    flex: 1;
+    font-size: 15.5px;
+    font-weight: 600;
+    font-family: inherit;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    padding: 14px 6px;
+    cursor: pointer;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .verdicts button:disabled { opacity: .5; cursor: default; }
+  #btn-confirm { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+  #btn-reject { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
+  #btn-depends { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  /* "Не сталкивался" - честный выход, но визуально второстепенный: отдельной строкой, меньше и бледнее. */
+  .verdict-skip { margin-top: 8px; text-align: center; }
+  .verdict-skip button {
+    font-size: 13.5px;
+    font-weight: 400;
+    font-family: inherit;
+    color: var(--muted);
+    background: none;
+    border: none;
+    border-bottom: 1px dotted var(--muted);
+    padding: 4px 2px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .verdict-skip button:disabled { opacity: .5; cursor: default; }
+  .primary-btn {
+    display: block;
+    width: 100%;
+    font-size: 17px;
+    font-weight: 600;
+    font-family: inherit;
+    color: #fff;
+    background: var(--accent);
+    border: none;
+    border-radius: 12px;
+    padding: 15px;
+    cursor: pointer;
+    margin-top: 14px;
+  }
+  #error-box {
+    display: none;
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px solid var(--danger);
+    border-radius: 10px;
+    color: var(--danger);
+    font-size: 14.5px;
+  }
+  #error-box.show { display: block; }
+  /* Тонкая строка-пояснение режима focus=disputed (точечная рассылка по спорным). */
+  #focus-note { display: none; font-size: 13.5px; color: var(--muted); margin-bottom: 12px; }
+  #focus-note.show { display: block; }
+  #done-view { display: none; text-align: center; padding: 56px 16px; }
+  #done-view.show { display: block; }
+  #done-view .mark { font-size: 48px; margin-bottom: 14px; color: var(--ok); }
+  #done-view h1 { font-size: 21px; margin-bottom: 8px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div id="focus-note">Показываем сначала спорные утверждения - по ним мнения коллег разошлись, ваш голос решающий</div>
+  <div id="intro-view">
+    <div class="card intro">
+      <div class="intro-title">Проверка оговорок практики</div>
+      <p>Коллеги, это утверждения о том, как нормы работают на самом деле, собранные из разборов реальных уголовных дел. Прежде чем показывать их пользователям сервиса, каждое должно подтвердить практикующие защитники.</p>
+      <p>Одна карточка - одно утверждение. Кнопками: <b>Так и есть</b> (в вашей практике так), <b>Не так</b> (не соответствует практике), <b>Зависит</b> (от региона, суда, обстоятельств), <b>Не сталкивался</b> (такой ситуации в практике не было). Комментарий необязателен, но одна строка "как на самом деле" ценнее галочки.</p>
+      <p class="muted">Анонимно. Можно отвечать не на все и вернуться позже - прогресс сохранится на этом устройстве.</p>
+      <div class="sub-label">Регион и стаж, если не секрет (например: Киров, 12 лет уголовки)</div>
+      <input type="text" id="profile-input" placeholder="Необязательно">
+      <button class="primary-btn" id="start-btn">Начать</button>
+    </div>
+  </div>
+
+  <div id="review-view" class="hidden">
+    <div id="counter"><span>Размечено: <span class="done" id="done-count">0</span> из <span id="total-count">0</span></span></div>
+    <div id="practice-row" class="hidden">
+      <span class="p-label">Ваш профиль:</span>
+      <button data-practice="criminal">Уголовные дела</button>
+      <button data-practice="civil">Гражданские</button>
+      <button data-practice="both">И то и другое</button>
+    </div>
+    <div class="card">
+      <div id="chips"></div>
+      <div id="caveat-text"></div>
+      <div class="sub-label">Как на самом деле - необязательно</div>
+      <textarea id="comment-input" placeholder="Одна строка от практика ценнее галочки"></textarea>
+      <div class="verdicts">
+        <button id="btn-confirm">Так и есть</button>
+        <button id="btn-depends">Зависит</button>
+        <button id="btn-reject">Не так</button>
+      </div>
+      <!-- Миграция not_encountered применена в garant-bot 2026-07-20 (check на 4 значения). -->
+      <div class="verdict-skip">
+        <button id="btn-skip">Не сталкивался</button>
+      </div>
+      <div id="error-box">Не получилось отправить, похоже на проблему с сетью. Нажмите кнопку ещё раз.</div>
+    </div>
+  </div>
+
+  <!-- Досыл контакта: показывается один раз, только если заявка в совет ушла без контакта. -->
+  <div class="card hidden" id="contact-followup">
+    <button class="close-x" id="followup-close" aria-label="Закрыть">&times;</button>
+    <div id="followup-form">
+      <p>Вы оставляли заявку в экспертный совет без контакта - оставьте телеграм или почту, чтобы мы могли позвать Вас при старте.</p>
+      <input type="text" id="followup-contact" placeholder="@username или почта">
+      <button class="primary-btn" id="followup-send">Отправить</button>
+      <div id="followup-error">Не получилось отправить, похоже на проблему с сетью. Попробуйте ещё раз.</div>
+    </div>
+    <div id="followup-thanks" class="hidden">Спасибо, записали контакт. Напишем при старте совета.</div>
+  </div>
+
+  <div id="done-view">
+    <div class="mark">&#10003;</div>
+    <h1>Все карточки размечены</h1>
+    <p class="muted">Спасибо, коллега. Это напрямую определяет, что сервис будет говорить юристам о практике.</p>
+  </div>
+</main>
+
+<script>
+(function () {
+  var SUPABASE_URL = "https://xumxgwnvorgqefoldwma.supabase.co";
+  var SUPABASE_ANON_KEY = "sb_publishable_jkRyPfygcOEFNpz1BhyHCQ_W00xH450";
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function uuid() {
+    return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() :
+      "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+        var r = Math.random() * 16 | 0;
+        return (c === "x" ? r : (r & 0x3 | 0x8)).toString(16);
+      });
+  }
+
+  // Анонимный токен эксперта и прогресс живут в localStorage этого устройства.
+  var LS = {
+    get: function (k, d) { try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  // Токен и профиль намеренно общие со страницей оговорок: эксперт, уже размечавший
+  // оговорки, опознаётся тем же токеном и не выбирает профиль заново.
+  var token = LS.get("caveat_reviewer_token", null);
+  if (!token) { token = uuid(); LS.set("caveat_reviewer_token", token); }
+  // Прогресс отдельный, иначе смешается со списком отвеченных оговорок.
+  var answered = {};
+  try { answered = JSON.parse(LS.get("council_answered", "{}")); } catch (e) { answered = {}; }
+  var profile = LS.get("caveat_reviewer_profile", null);
+  // Профиль практики (уголовные/гражданские/оба) - один тап, хранится на устройстве.
+  var practice = LS.get("caveat_reviewer_practice", null);
+
+  var queue = [];
+  var current = null;
+  var total = 0;
+  var inFlight = false;
+  var rejectArmed = false;
+  var COMMENT_PLACEHOLDER = "Одна строка от практика ценнее галочки";
+  var REJECT_PLACEHOLDER = "Как на самом деле? Одна строка очень поможет";
+
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  function updateCounter() {
+    $("done-count").textContent = String(Object.keys(answered).length);
+    $("total-count").textContent = String(total);
+  }
+
+  function showNext() {
+    $("error-box").classList.remove("show");
+    $("comment-input").value = "";
+    $("comment-input").placeholder = COMMENT_PLACEHOLDER;
+    $("comment-input").classList.remove("nudge");
+    rejectArmed = false;
+    current = queue.shift() || null;
+    if (!current) {
+      $("review-view").classList.add("hidden");
+      $("done-view").classList.add("show");
+      return;
+    }
+    var chips = '<span class="chip">' + escapeHtml(current["class"]) + "</span>";
+    if (current.stage) chips += '<span class="chip">стадия: ' + escapeHtml(current.stage) + "</span>";
+    $("chips").innerHTML = chips;
+    $("caveat-text").textContent = current.text;
+    updateCounter();
+    window.scrollTo(0, 0);
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function setButtons(disabled) {
+    // btn-skip ("Не сталкивался") может отсутствовать, пока закомментирован до миграции.
+    ["btn-confirm", "btn-reject", "btn-depends", "btn-skip"].forEach(function (id) {
+      var b = $(id);
+      if (b) b.disabled = disabled;
+    });
+  }
+
+  function send(verdict) {
+    if (inFlight || !current) return;
+    inFlight = true;
+    setButtons(true);
+    var caveatId = current.id;
+    var comment = $("comment-input").value.trim();
+    fetch(SUPABASE_URL + "/rest/v1/caveat_reviews", {
+      method: "POST",
+      headers: {
+        "apikey": SUPABASE_ANON_KEY,
+        "Authorization": "Bearer " + SUPABASE_ANON_KEY,
+        "Content-Type": "application/json",
+        "Prefer": "return=minimal"
+      },
+      body: JSON.stringify({
+        caveat_id: caveatId,
+        verdict: verdict,
+        comment: comment || null,
+        reviewer_token: token,
+        reviewer_profile: profile || null,
+        reviewer_practice: practice || null
+      })
+    }).then(function (res) {
+      // 409 = уже есть голос этого эксперта по этой карточке (повтор) - считаем доставленным.
+      if (!res.ok && res.status !== 409) throw new Error("HTTP " + res.status);
+      answered[caveatId] = 1;
+      LS.set("council_answered", JSON.stringify(answered));
+      showNext();
+    }).catch(function () {
+      $("error-box").classList.add("show");
+    }).finally(function () {
+      inFlight = false;
+      setButtons(false);
+    });
+  }
+
+  $("btn-confirm").addEventListener("click", function () { send("confirm"); });
+  $("btn-reject").addEventListener("click", function () {
+    // Первый тап "Не так" без комментария - мягкая просьба одной строки, второй тап отправляет как есть.
+    if (!rejectArmed && !$("comment-input").value.trim()) {
+      rejectArmed = true;
+      $("comment-input").placeholder = REJECT_PLACEHOLDER;
+      $("comment-input").classList.add("nudge");
+      return;
+    }
+    send("reject");
+  });
+  $("btn-depends").addEventListener("click", function () { send("depends"); });
+  // "Не сталкивался": комментарий не запрашиваем, шлём сразу; карточка закрывается честно,
+  // счётчик растёт как обычно (answered ставится в send). Кнопка появится после миграции.
+  if ($("btn-skip")) {
+    $("btn-skip").addEventListener("click", function () { send("not_encountered"); });
+  }
+
+  // Профиль практики: рядом с карточкой до первого выбора, тап сохраняет и убирает блок.
+  function initPracticeRow() {
+    if (practice !== null) return;
+    $("practice-row").classList.remove("hidden");
+    Array.prototype.forEach.call($("practice-row").querySelectorAll("button"), function (btn) {
+      btn.addEventListener("click", function () {
+        practice = btn.getAttribute("data-practice");
+        LS.set("caveat_reviewer_practice", practice);
+        btn.classList.add("on");
+        setTimeout(function () { $("practice-row").classList.add("hidden"); }, 250);
+      });
+    });
+  }
+
+  // Досыл контакта к заявке без телеграма. Показ один раз на устройство, при визите,
+  // следующем за отправкой пустой заявки (в момент отправки не вызывается, только при загрузке).
+  // Unique на reviewer_token в council_interest не даёт вставить вторую строку тем же токеном
+  // (RLS anon insert-only, update невозможен), поэтому шлём token + "-contact" отдельной строкой;
+  // caveatReport.ts склеивает пару по базовому токену и берёт строку с контактом.
+  function maybeShowContactFollowup() {
+    if (LS.get("caveat_council_no_contact", null) !== "1") return;
+    if (LS.get("caveat_council_contact_sent", null)) return;
+    if (LS.get("caveat_council_followup_shown", null)) return;
+    LS.set("caveat_council_followup_shown", "1");
+    $("contact-followup").classList.remove("hidden");
+  }
+  $("followup-close").addEventListener("click", function () {
+    $("contact-followup").classList.add("hidden");
+  });
+  $("followup-send").addEventListener("click", function () {
+    var contact = $("followup-contact").value.trim();
+    if (!contact) { $("followup-contact").focus(); return; }
+    var btn = $("followup-send");
+    btn.disabled = true;
+    $("followup-error").classList.remove("show");
+    fetch(SUPABASE_URL + "/rest/v1/council_interest", {
+      method: "POST",
+      headers: {
+        "apikey": SUPABASE_ANON_KEY,
+        "Authorization": "Bearer " + SUPABASE_ANON_KEY,
+        "Content-Type": "application/json",
+        "Prefer": "return=minimal"
+      },
+      body: JSON.stringify({
+        reviewer_token: token + "-contact",
+        telegram: contact,
+        reviewed_count: Object.keys(answered).length
+      })
+    }).then(function (res) {
+      // 409 = строка с контактом уже есть (повторный тап) - считаем доставленной.
+      if (!res.ok && res.status !== 409) throw new Error("HTTP " + res.status);
+      LS.set("caveat_council_contact_sent", "1");
+      $("followup-form").classList.add("hidden");
+      $("followup-thanks").classList.remove("hidden");
+    }).catch(function () {
+      $("followup-error").classList.add("show");
+    }).finally(function () {
+      btn.disabled = false;
+    });
+  });
+  maybeShowContactFollowup();
+
+  function start() {
+    var p = $("profile-input").value.trim();
+    if (p) { profile = p; LS.set("caveat_reviewer_profile", p); }
+    $("intro-view").classList.add("hidden");
+    $("review-view").classList.remove("hidden");
+    initPracticeRow();
+    showNext();
+  }
+  $("start-btn").addEventListener("click", start);
+
+  // Режим focus=disputed (точечная рассылка): приоритетные id из статического
+  // disputed_ids.json (обновляется скриптом caveatReport --emit-disputed; агрегаты
+  // голосов с anon-ключа не читаем - RLS insert-only). Приоритетные показываются
+  // первыми, внутри групп порядок случайный. Без параметра или при недоступном
+  // файле поведение ровно прежнее.
+  var focusDisputed = /[?&]focus=disputed(?:&|$)/.test(location.search);
+  var disputedReq = focusDisputed
+    ? fetch("./disputed_ids.json").then(function (r) { return r.json(); })
+        .then(function (d) { return (d && d.ids) || []; })
+        .catch(function () { return []; })
+    : Promise.resolve([]);
+
+  Promise.all([
+    fetch("./council_cards.json").then(function (r) { return r.json(); }),
+    disputedReq
+  ]).then(function (res) {
+    var all = res[0];
+    var disputedIds = res[1];
+    var passed = all.filter(function (c) { return c.filter_status === "passed"; });
+    total = passed.length;
+    var remaining = passed.filter(function (c) { return !answered[c.id]; });
+    if (focusDisputed && disputedIds.length) {
+      var prio = {};
+      disputedIds.forEach(function (id) { prio[id] = 1; });
+      queue = shuffle(remaining.filter(function (c) { return prio[c.id]; }))
+        .concat(shuffle(remaining.filter(function (c) { return !prio[c.id]; })));
+      $("focus-note").classList.add("show");
+    } else {
+      queue = shuffle(remaining);
+    }
+    updateCounter();
+    // Профиль уже вводили - интро не мучаем повторно.
+    if (profile !== null && Object.keys(answered).length > 0) start();
+  }).catch(function () {
+    $("intro-view").innerHTML = '<div class="card">Не удалось загрузить карточки. Обновите страницу.</div>';
+  });
+})();
+</script>
+</body>
+</html>
