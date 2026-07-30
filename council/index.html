@@ -168,6 +168,7 @@
     cursor: pointer;
     margin-top: 14px;
   }
+  .primary-btn:disabled { opacity: .55; cursor: default; }
   #error-box {
     display: none;
     margin-top: 12px;
@@ -178,9 +179,6 @@
     font-size: 14.5px;
   }
   #error-box.show { display: block; }
-  /* Тонкая строка-пояснение режима focus=disputed (точечная рассылка по спорным). */
-  #focus-note { display: none; font-size: 13.5px; color: var(--muted); margin-bottom: 12px; }
-  #focus-note.show { display: block; }
   #done-view { display: none; text-align: center; padding: 56px 16px; }
   #done-view.show { display: block; }
   #done-view .mark { font-size: 48px; margin-bottom: 14px; color: var(--ok); }
@@ -190,7 +188,6 @@
 </head>
 <body>
 <main>
-  <div id="focus-note">Показываем сначала спорные утверждения - по ним мнения коллег разошлись, ваш голос решающий</div>
   <div id="intro-view">
     <div class="card intro">
       <div class="intro-title">Проверка оговорок практики</div>
@@ -199,7 +196,9 @@
       <p class="muted">Анонимно. Можно отвечать не на все и вернуться позже - прогресс сохранится на этом устройстве.</p>
       <div class="sub-label">Регион и стаж, если не секрет (например: Киров, 12 лет уголовки)</div>
       <input type="text" id="profile-input" placeholder="Необязательно">
-      <button class="primary-btn" id="start-btn">Начать</button>
+      <!-- Кнопка неактивна, пока карточки не загружены: ранний тап на медленной сети
+           уводил на пустую очередь и экран "Все карточки размечены". -->
+      <button class="primary-btn" id="start-btn" disabled>Загружаю карточки...</button>
     </div>
   </div>
 
@@ -284,6 +283,10 @@
   var total = 0;
   var inFlight = false;
   var rejectArmed = false;
+  // Явный флаг загруженности данных. Пустая очередь при dataLoaded === true - это
+  // законное "всё уже размечено на этом устройстве", по длине массива их не различить.
+  var dataLoaded = false;
+  var START_LABEL = "Начать";
   var COMMENT_PLACEHOLDER = "Одна строка от практика ценнее галочки";
   var REJECT_PLACEHOLDER = "Как на самом деле? Одна строка очень поможет";
 
@@ -451,6 +454,8 @@
   maybeShowContactFollowup();
 
   function start() {
+    // Данные ещё не пришли - ничего не делаем и экраны не переключаем.
+    if (!dataLoaded) return;
     var p = $("profile-input").value.trim();
     if (p) { profile = p; LS.set("caveat_reviewer_profile", p); }
     $("intro-view").classList.add("hidden");
@@ -460,40 +465,21 @@
   }
   $("start-btn").addEventListener("click", start);
 
-  // Режим focus=disputed (точечная рассылка): приоритетные id из статического
-  // disputed_ids.json (обновляется скриптом caveatReport --emit-disputed; агрегаты
-  // голосов с anon-ключа не читаем - RLS insert-only). Приоритетные показываются
-  // первыми, внутри групп порядок случайный. Без параметра или при недоступном
-  // файле поведение ровно прежнее.
-  var focusDisputed = /[?&]focus=disputed(?:&|$)/.test(location.search);
-  var disputedReq = focusDisputed
-    ? fetch("./disputed_ids.json").then(function (r) { return r.json(); })
-        .then(function (d) { return (d && d.ids) || []; })
-        .catch(function () { return []; })
-    : Promise.resolve([]);
-
-  Promise.all([
-    fetch("./council_cards.json").then(function (r) { return r.json(); }),
-    disputedReq
-  ]).then(function (res) {
-    var all = res[0];
-    var disputedIds = res[1];
+  fetch("./council_cards.json").then(function (r) {
+    return r.json();
+  }).then(function (all) {
     var passed = all.filter(function (c) { return c.filter_status === "passed"; });
     total = passed.length;
-    var remaining = passed.filter(function (c) { return !answered[c.id]; });
-    if (focusDisputed && disputedIds.length) {
-      var prio = {};
-      disputedIds.forEach(function (id) { prio[id] = 1; });
-      queue = shuffle(remaining.filter(function (c) { return prio[c.id]; }))
-        .concat(shuffle(remaining.filter(function (c) { return !prio[c.id]; })));
-      $("focus-note").classList.add("show");
-    } else {
-      queue = shuffle(remaining);
-    }
+    queue = shuffle(passed.filter(function (c) { return !answered[c.id]; }));
     updateCounter();
+    // Очередь фактически собрана - только теперь кнопка "Начать" рабочая.
+    dataLoaded = true;
+    $("start-btn").disabled = false;
+    $("start-btn").textContent = START_LABEL;
     // Профиль уже вводили - интро не мучаем повторно.
     if (profile !== null && Object.keys(answered).length > 0) start();
   }).catch(function () {
+    // Кнопку не разблокируем: без карточек начинать нечего.
     $("intro-view").innerHTML = '<div class="card">Не удалось загрузить карточки. Обновите страницу.</div>';
   });
 })();

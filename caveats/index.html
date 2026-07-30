@@ -171,6 +171,7 @@
     cursor: pointer;
     margin-top: 14px;
   }
+  .primary-btn:disabled { opacity: .55; cursor: default; }
   #error-box {
     display: none;
     margin-top: 12px;
@@ -202,7 +203,9 @@
       <p class="muted">Анонимно. Можно отвечать не на все и вернуться позже - прогресс сохранится на этом устройстве.</p>
       <div class="sub-label">Регион и стаж, если не секрет (например: Киров, 12 лет уголовки)</div>
       <input type="text" id="profile-input" placeholder="Необязательно">
-      <button class="primary-btn" id="start-btn">Начать</button>
+      <!-- Кнопка неактивна, пока карточки не загружены: ранний тап на медленной сети
+           уводил на пустую очередь и экран "Все карточки размечены". -->
+      <button class="primary-btn" id="start-btn" disabled>Загружаю карточки...</button>
     </div>
   </div>
 
@@ -302,6 +305,10 @@
   var total = 0;
   var inFlight = false;
   var rejectArmed = false;
+  // Явный флаг загруженности данных. Пустая очередь при dataLoaded === true - это
+  // законное "всё уже размечено на этом устройстве", по длине массива их не различить.
+  var dataLoaded = false;
+  var START_LABEL = "Начать";
   var COMMENT_PLACEHOLDER = "Одна строка от практика ценнее галочки";
   var REJECT_PLACEHOLDER = "Как на самом деле? Одна строка очень поможет";
 
@@ -521,6 +528,8 @@
   maybeShowContactFollowup();
 
   function start() {
+    // Данные ещё не пришли - ничего не делаем и экраны не переключаем.
+    if (!dataLoaded) return;
     var p = $("profile-input").value.trim();
     if (p) { profile = p; LS.set("caveat_reviewer_profile", p); }
     $("intro-view").classList.add("hidden");
@@ -561,9 +570,14 @@
       queue = shuffle(remaining);
     }
     updateCounter();
+    // Очередь фактически собрана - только теперь кнопка "Начать" рабочая.
+    dataLoaded = true;
+    $("start-btn").disabled = false;
+    $("start-btn").textContent = START_LABEL;
     // Профиль уже вводили - интро не мучаем повторно.
     if (profile !== null && Object.keys(answered).length > 0) start();
   }).catch(function () {
+    // Кнопку не разблокируем: без карточек начинать нечего.
     $("intro-view").innerHTML = '<div class="card">Не удалось загрузить карточки. Обновите страницу.</div>';
   });
 })();
