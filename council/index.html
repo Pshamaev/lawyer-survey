@@ -63,6 +63,10 @@
     align-items: center;
   }
   #counter .done { color: var(--accent); font-weight: 600; }
+  /* Вторая пачка (1009-1017): бейдж на карточке и счётчик новых сверху. */
+  #new-count-box { display: none; font-size: 14px; color: var(--accent); font-weight: 600; margin-left: 12px; }
+  #new-count-box.show { display: inline; }
+  .chip-new { border-color: var(--accent); color: var(--accent); font-weight: 600; }
   .chip {
     display: inline-block;
     font-size: 13px;
@@ -203,7 +207,7 @@
   </div>
 
   <div id="review-view" class="hidden">
-    <div id="counter"><span>Размечено: <span class="done" id="done-count">0</span> из <span id="total-count">0</span></span></div>
+    <div id="counter"><span>Размечено: <span class="done" id="done-count">0</span> из <span id="total-count">0</span></span><span id="new-count-box">новых карточек: <span id="new-count">0</span></span></div>
     <div id="practice-row" class="hidden">
       <span class="p-label">Ваш профиль:</span>
       <button data-practice="criminal">Уголовные дела</button>
@@ -280,6 +284,21 @@
 
   var queue = [];
   var current = null;
+  // Вторая пачка карточек совета (21.08): id 1009-1017. Бейдж "новая", счётчик
+  // неотвеченных этим устройством и режим ?focus=new. Механика голосования не тронута.
+  var NEW_MIN_ID = 1009;
+  var NEW_MAX_ID = 1017;
+  var focusNew = false;
+  try { focusNew = new URLSearchParams(location.search).get("focus") === "new"; } catch (e) {}
+  function isNewCard(c) { return c && c.id >= NEW_MIN_ID && c.id <= NEW_MAX_ID; }
+  var allPassed = [];
+  function newRemaining() {
+    var n = 0;
+    for (var i = 0; i < allPassed.length; i++) {
+      if (isNewCard(allPassed[i]) && !answered[allPassed[i].id]) n++;
+    }
+    return n;
+  }
   var total = 0;
   var inFlight = false;
   var rejectArmed = false;
@@ -301,6 +320,10 @@
   function updateCounter() {
     $("done-count").textContent = String(Object.keys(answered).length);
     $("total-count").textContent = String(total);
+    // Счётчик новых: исчезает, когда вся вторая пачка размечена этим устройством.
+    var n = newRemaining();
+    $("new-count").textContent = String(n);
+    $("new-count-box").classList.toggle("show", n > 0);
   }
 
   function showNext() {
@@ -316,6 +339,7 @@
       return;
     }
     var chips = '<span class="chip">' + escapeHtml(current["class"]) + "</span>";
+    if (isNewCard(current)) chips = '<span class="chip chip-new">новая</span>' + chips;
     if (current.stage) chips += '<span class="chip">стадия: ' + escapeHtml(current.stage) + "</span>";
     $("chips").innerHTML = chips;
     $("caveat-text").textContent = current.text;
@@ -469,8 +493,19 @@
     return r.json();
   }).then(function (all) {
     var passed = all.filter(function (c) { return c.filter_status === "passed"; });
+    allPassed = passed;
     total = passed.length;
-    queue = shuffle(passed.filter(function (c) { return !answered[c.id]; }));
+    var unanswered = passed.filter(function (c) { return !answered[c.id]; });
+    if (focusNew) {
+      // ?focus=new: сначала ВСЯ неотвеченная вторая пачка по порядку id, затем обычная
+      // перемешанная очередь остального. Когда девять размечены, режим сам вырождается
+      // в обычный список (новых в очереди не остаётся, счётчик скрыт updateCounter-ом).
+      var fresh = unanswered.filter(isNewCard).sort(function (a, b) { return a.id - b.id; });
+      var rest = shuffle(unanswered.filter(function (c) { return !isNewCard(c); }));
+      queue = fresh.concat(rest);
+    } else {
+      queue = shuffle(unanswered);
+    }
     updateCounter();
     // Очередь фактически собрана - только теперь кнопка "Начать" рабочая.
     dataLoaded = true;
