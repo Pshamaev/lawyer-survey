@@ -108,9 +108,10 @@
   #practice-row button.on { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
   textarea.nudge { outline: 2px solid var(--accent); outline-offset: -1px; }
   /* Компактная карточка досыла контакта для заявки в совет без телеграма. */
-  #contact-followup { position: relative; }
-  #contact-followup p { margin-bottom: 12px; padding-right: 24px; font-size: 15px; }
-  #contact-followup .close-x {
+  #contact-followup, #bot-invite { position: relative; }
+  #contact-followup p, #bot-invite p { margin-bottom: 12px; padding-right: 24px; font-size: 15px; }
+  #bot-invite .bot-invite-title { font-size: 16px; font-weight: 600; margin-bottom: 8px; padding-right: 24px; }
+  #contact-followup .close-x, #bot-invite .close-x {
     position: absolute;
     top: 6px;
     right: 10px;
@@ -173,6 +174,7 @@
     margin-top: 14px;
   }
   .primary-btn:disabled { opacity: .55; cursor: default; }
+  a.primary-btn { text-align: center; text-decoration: none; }
   #error-box {
     display: none;
     margin-top: 12px;
@@ -229,6 +231,14 @@
         <button id="btn-skip">Не сталкивался</button>
       </div>
       <div id="error-box">Не получилось отправить, похоже на проблему с сетью. Нажмите кнопку ещё раз.</div>
+    </div>
+    <!-- Приглашение в бота. Стоит под карточкой, ничего не перекрывает и не требует
+         действия: крестик закрывает, разметка продолжается как обычно. -->
+    <div class="card hidden" id="bot-invite">
+      <button class="close-x" id="bot-invite-close" aria-label="Закрыть">&times;</button>
+      <div class="bot-invite-title">Спасибо, это реально помогает.</div>
+      <p>У проекта есть Telegram-бот: отвечает на правовые вопросы со ссылками на источники в системе ГАРАНТ, а где практика расходится, показывает обе позиции. Пока это закрытая бета, вход свободный.</p>
+      <a class="primary-btn" id="bot-invite-link" href="https://t.me/dovod_law_bot?start=council" target="_blank" rel="noopener">Открыть бота</a>
     </div>
   </div>
 
@@ -288,6 +298,9 @@
   // неотвеченных этим устройством и режим ?focus=new. Механика голосования не тронута.
   var NEW_MIN_ID = 1009;
   var NEW_MAX_ID = 1017;
+  // Порог показа приглашения в бота: столько карточек надо разметить за текущую сессию.
+  var BOT_INVITE_AFTER = 5;
+  var markedThisSession = 0;
   var focusNew = false;
   try { focusNew = new URLSearchParams(location.search).get("focus") === "new"; } catch (e) {}
   function isNewCard(c) { return c && c.id >= NEW_MIN_ID && c.id <= NEW_MAX_ID; }
@@ -388,7 +401,9 @@
       if (!res.ok && res.status !== 409) throw new Error("HTTP " + res.status);
       answered[caveatId] = 1;
       LS.set("council_answered", JSON.stringify(answered));
+      markedThisSession++;
       showNext();
+      maybeShowBotInvite();
     }).catch(function () {
       $("error-box").classList.add("show");
     }).finally(function () {
@@ -476,6 +491,21 @@
     });
   });
   maybeShowContactFollowup();
+
+  // Приглашение в бота: один раз на устройство, после BOT_INVITE_AFTER карточек за сессию.
+  // Факт показа хранится в localStorage тем же способом, что прогресс и токен.
+  function maybeShowBotInvite() {
+    if (markedThisSession < BOT_INVITE_AFTER) return;
+    // Карточки кончились и открыт экран "всё размечено" - блок был бы внутри скрытого
+    // review-view, а флаг сгорел бы впустую.
+    if (!current) return;
+    if (LS.get("council_bot_invite_shown", null)) return;
+    LS.set("council_bot_invite_shown", "1");
+    $("bot-invite").classList.remove("hidden");
+  }
+  $("bot-invite-close").addEventListener("click", function () {
+    $("bot-invite").classList.add("hidden");
+  });
 
   function start() {
     // Данные ещё не пришли - ничего не делаем и экраны не переключаем.
