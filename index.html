@@ -339,8 +339,7 @@
 
 <script>
 (function () {
-  var SUPABASE_URL = "https://xumxgwnvorgqefoldwma.supabase.co";
-  var SUPABASE_ANON_KEY = "sb_publishable_jkRyPfygcOEFNpz1BhyHCQ_W00xH450";
+  var API_BASE = "https://api.dovod.law/v1/survey";
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -474,13 +473,10 @@
     $("error-box").classList.remove("show");
     var payload = collect();
     payload.id = submissionId;
-    fetch(SUPABASE_URL + "/rest/v1/survey_responses", {
+    fetch(API_BASE + "/response", {
       method: "POST",
       headers: {
-        "apikey": SUPABASE_ANON_KEY,
-        "Authorization": "Bearer " + SUPABASE_ANON_KEY,
-        "Content-Type": "application/json",
-        "Prefer": "return=minimal"
+        "Content-Type": "application/json"
       },
       body: JSON.stringify(payload)
     }).then(function (res) {
